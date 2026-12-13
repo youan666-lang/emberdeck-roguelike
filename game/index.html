@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberdeck — Ledger of the Ashen Stair</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: #f0e2cc;
+    font-family: Georgia, "Times New Roman", serif;
+    background:
+      radial-gradient(900px 480px at 15% -10%, #5a2e1c 0%, transparent 60%),
+      radial-gradient(800px 520px at 95% 110%, #33203f 0%, transparent 55%),
+      linear-gradient(165deg, #17100d, #201511 55%, #120d12);
+    display: flex; flex-direction: column; align-items: center; padding: 16px 12px 24px;
+  }
+  h1 { margin: 0; font-size: 34px; letter-spacing: 7px; color: #ffc98a;
+       text-shadow: 0 0 24px rgba(255,140,50,.5), 0 2px 0 #4a2408; }
+  .sub { margin: 4px 0 12px; font-style: italic; color: #c4a583; letter-spacing: 1px; }
+  #board {
+    width: 1020px; max-width: 98vw; border: 3px solid #7a4a22; border-radius: 16px;
+    background: linear-gradient(180deg, rgba(46,30,20,.92), rgba(28,19,16,.96));
+    box-shadow: 0 24px 60px rgba(0,0,0,.65), 0 0 44px rgba(255,140,50,.10);
+    padding: 14px 18px 16px; position: relative; overflow: hidden;
+  }
+  #hud { display: flex; gap: 18px; flex-wrap: wrap; align-items: center;
+         border-bottom: 1px solid rgba(255,201,138,.25); padding-bottom: 10px; }
+  .hudItem { font-size: 16px; }
+  .hudItem b { color: #ffc98a; font-size: 18px; }
+  #hpBar { width: 170px; height: 14px; background: #3a1d16; border: 1px solid #8a5a34;
+           border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; }
+  #hpFill { height: 100%; background: linear-gradient(90deg, #c93b2e, #ff7a4d); transition: width .35s; }
+  #main { display: grid; grid-template-columns: 1fr 238px; gap: 16px; margin-top: 12px; }
+  #stage { min-height: 330px; position: relative; }
+  #enemies { display: flex; gap: 22px; justify-content: center; padding-top: 6px; }
+  .enemy { width: 190px; text-align: center; cursor: pointer; }
+  .enemy .portrait {
+    height: 168px; border-radius: 14px; border: 2px solid #8a5a34; position: relative;
+    display: flex; align-items: center; justify-content: center; font-size: 86px;
+    background: radial-gradient(circle at 50% 32%, rgba(255,180,90,.28), transparent 62%),
+                linear-gradient(180deg, #3d2417, #241611);
+    box-shadow: inset 0 0 34px rgba(0,0,0,.55), 0 10px 24px rgba(0,0,0,.45);
+    transition: transform .15s;
+  }
+  .enemy:hover .portrait { transform: translateY(-3px); }
+  .enemy.targeted .portrait { border-color: #ffd94d; box-shadow: 0 0 0 2px #ffd94d, 0 0 26px rgba(255,217,77,.45); }
+  .enemy.dead { opacity: .32; filter: grayscale(1); }
+  .enemy .name { margin-top: 8px; font-weight: 700; letter-spacing: 1px; color: #ffd9a8; }
+  .intent { display: inline-block; margin-top: 5px; padding: 3px 12px; border-radius: 999px;
+            font-size: 14px; font-weight: 700; background: #57251a; border: 1px solid #c96a3a; color: #ffd9a8; }
+  .intent.defend { background: #23384f; border-color: #5a86b8; }
+  .intent.buff { background: #3d2a52; border-color: #9778c9; }
+  .ehp { margin-top: 6px; font-size: 15px; }
+  .ehpBar { height: 10px; background: #331a12; border: 1px solid #7a4a22; border-radius: 999px; overflow: hidden; margin-top: 3px; }
+  .ehpFill { height: 100%; background: linear-gradient(90deg, #a52e22, #e86a3a); }
+  .statusRow { min-height: 20px; font-size: 13px; color: #e8b98a; margin-top: 4px; }
+  #heroRow { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
+  #hero { width: 104px; height: 104px; border-radius: 50%; border: 3px solid #c98a4a; font-size: 54px;
+          display: flex; align-items: center; justify-content: center;
+          background: radial-gradient(circle at 50% 30%, rgba(255,205,130,.4), transparent 65%),
+                      linear-gradient(180deg, #54331c, #2c1c11);
+          box-shadow: 0 0 30px rgba(255,160,70,.28); }
+  #heroInfo { font-size: 16px; line-height: 1.65; }
+  #energy { font-size: 24px; letter-spacing: 3px; color: #ffd94d; text-shadow: 0 0 14px rgba(255,190,60,.7); }
+  #log { margin-top: 10px; min-height: 44px; font-style: italic; color: #d9bd93; font-size: 15px; line-height: 1.5; }
+  #mapPanel { border-left: 1px solid rgba(255,201,138,.22); padding-left: 16px; }
+  #mapPanel h3 { margin: 2px 0 10px; letter-spacing: 2px; font-size: 15px; color: #ffc98a; }
+  .node { display: flex; align-items: center; gap: 10px; padding: 6px 9px; border-radius: 10px; margin-bottom: 5px;
+          border: 1px solid rgba(255,201,138,.16); background: rgba(255,255,255,.03); font-size: 14.5px; }
+  .node .ico { font-size: 19px; width: 26px; text-align: center; }
+  .node.done { opacity: .45; }
+  .node.here { border-color: #ffd94d; background: rgba(255,217,77,.10); box-shadow: 0 0 14px rgba(255,217,77,.22); }
+  .node.next { cursor: pointer; border-color: #c98a4a; }
+  .node.next:hover { background: rgba(255,160,70,.14); }
+  .node .tag { margin-left: auto; font-size: 11.5px; letter-spacing: 1px; color: #c4a583; }
+  #hand { display: flex; gap: 12px; justify-content: center; margin-top: 8px; min-height: 196px; align-items: flex-end; }
+  .card {
+    width: 148px; height: 196px; border-radius: 13px; padding: 10px 11px; cursor: pointer; position: relative;
+    color: #2c1c0e; background: linear-gradient(180deg, #f7e8c8, #ecd3a4 70%, #e2c28c);
+    border: 2px solid #8a5a22; box-shadow: 0 12px 26px rgba(0,0,0,.5);
+    transition: transform .14s, box-shadow .14s; display: flex; flex-direction: column;
+  }
+  .card:hover { transform: translateY(-14px) rotate(-1deg); box-shadow: 0 22px 36px rgba(0,0,0,.55); }
+  .card.unplayable { filter: grayscale(.65) brightness(.75); }
+  .card.rare { border-color: #b8860b; box-shadow: 0 12px 26px rgba(0,0,0,.5), 0 0 18px rgba(255,200,60,.4); }
+  .card .cost { position: absolute; top: -11px; left: -11px; width: 34px; height: 34px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffe9a8, #e8a33a 70%); border: 2px solid #7a4a08;
+    display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; color: #4a2c04; }
+  .card .cname { font-weight: 800; text-align: center; font-size: 16.5px; letter-spacing: .4px; }
+  .card .ctype { text-align: center; font-size: 11.5px; letter-spacing: 2px; color: #7a5a2a; margin: 2px 0 6px; }
+  .card .cart { height: 62px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+    font-size: 40px; border: 1px solid rgba(122,74,34,.5); margin-bottom: 8px; }
+  .card .ctext { font-size: 13.5px; line-height: 1.42; text-align: center; }
+  .card .keyHint { margin-top: auto; text-align: center; font-size: 11px; color: #8a6a3a; }
+  #controls { display: flex; gap: 12px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+  button { font-family: inherit; font-size: 16px; letter-spacing: 1px; cursor: pointer; color: #ffe2b8;
+    background: linear-gradient(180deg, #7a4322, #552c14); border: 1px solid #c98a4a; border-radius: 999px;
+    padding: 10px 26px; box-shadow: 0 5px 16px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.2); }
+  button:hover { background: linear-gradient(180deg, #8f5028, #63351a); }
+  button:disabled { opacity: .45; cursor: default; }
+  .overlay { position: absolute; inset: 0; background: rgba(16,10,8,.82); z-index: 5;
+    display: flex; align-items: center; justify-content: center; }
+  .panel { width: 680px; max-width: 94%; background: linear-gradient(180deg, #33200f, #241610);
+    border: 2px solid #c98a4a; border-radius: 18px; padding: 28px 36px; text-align: center;
+    box-shadow: 0 30px 70px rgba(0,0,0,.7); }
+  .panel h2 { margin: 0 0 12px; font-size: 34px; letter-spacing: 4px; color: #ffc98a; }
+  .panel p { line-height: 1.65; font-size: 16.5px; color: #ecd9b8; }
+  .choices { display: flex; gap: 14px; justify-content: center; margin: 16px 0 6px; flex-wrap: wrap; }
+  .keys { margin-top: 12px; color: #a8895f; font-size: 14px; text-align: center; }
+  .keys b { color: #ecd9b8; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16);
+    border-bottom-width: 3px; border-radius: 6px; padding: 1px 7px; font-family: ui-monospace, monospace; font-size: 13px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<h1>EMBERDECK</h1>
+<div class="sub">ledger of the ashen stair &middot; climb eight rooms, burn the ledger-keeper</div>
+
+<div id="board">
+  <div id="hud"></div>
+  <div id="main">
+    <div id="stage">
+      <div id="enemies"></div>
+      <div id="heroRow">
+        <div id="hero">🧙</div>
+        <div id="heroInfo"></div>
+      </div>
+      <div id="log"></div>
+    </div>
+    <div id="mapPanel"><h3>THE ASHEN STAIR</h3><div id="map"></div></div>
+  </div>
+  <div id="hand"></div>
+  <div id="controls">
+    <button id="btnEnd">End turn ⏎</button>
+    <button id="btnNew">New run</button>
+    <button id="btnSound">Sound: on</button>
+  </div>
+  <div id="overlay" class="overlay hidden"></div>
+</div>
+<div class="keys"><b>click</b> a card to play it &middot; <b>click</b> an enemy to target it &middot;
+  <b>1</b>–<b>5</b> play hand cards &middot; <b>E</b> end turn &middot; watch the intent badges — block what you cannot kill</div>
+
+<script>
+"use strict";
+// Emberdeck — an original roguelike deckbuilder. Eight rooms up the Ashen
+// Stair: battles with telegraphed intents, a hand, energy, deck / discard /
+// exhaust piles, card rewards, a shop, a rest, an elite and a boss.
+const params = new URLSearchParams(location.search);
+const SHOT = params.get("shot") || "";
+let seed = (parseInt(params.get("seed") || "11", 10) >>> 0) || 11;
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+let rnd = mulberry32(seed);
+const ri = (n) => Math.floor(rnd() * n);
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+const CARDS = {
+  strike:  { name: "Ember Strike", cost: 1, type: "ATTACK", art: "🗡️", bg: "#f2c49b", text: "Deal 7 damage." },
+  heavy:   { name: "Anvil Fall", cost: 2, type: "ATTACK", art: "⚒️", bg: "#e8b48a", text: "Deal 15 damage." },
+  twin:    { name: "Twin Sparks", cost: 1, type: "ATTACK", art: "✨", bg: "#f7d9a0", text: "Deal 4 damage twice." },
+  guard:   { name: "Ashen Guard", cost: 1, type: "SKILL", art: "🛡️", bg: "#b9c9d9", text: "Gain 8 Block." },
+  wall:    { name: "Ledger Wall", cost: 2, type: "SKILL", art: "🧱", bg: "#c9b8a3", text: "Gain 15 Block." },
+  kindle:  { name: "Kindle", cost: 0, type: "SKILL", art: "🔥", bg: "#f7b98a", text: "Apply 3 Burn. Exhaust.", exhaust: true },
+  siphon:  { name: "Cinder Siphon", cost: 1, type: "ATTACK", art: "🩸", bg: "#e8a3a3", text: "Deal 6 damage. Heal 3." },
+  weaken:  { name: "Smoke Veil", cost: 1, type: "SKILL", art: "🌫️", bg: "#c3c9d4", text: "Apply 2 Weak. Draw 1." },
+  expose:  { name: "Open Ledger", cost: 1, type: "SKILL", art: "📖", bg: "#efe0b8", text: "Apply 2 Vulnerable." },
+  surge:   { name: "Stair Surge", cost: 0, type: "SKILL", art: "⚡", bg: "#f7e29a", text: "Gain 1 Energy. Exhaust.", exhaust: true, rare: true },
+  whirl:   { name: "Cyclone of Cinders", cost: 2, type: "ATTACK", art: "🌪️", bg: "#f2c49b", text: "Deal 8 damage to ALL enemies.", rare: true },
+  phoenix: { name: "Phoenix Clause", cost: 2, type: "POWER", art: "🦅", bg: "#f7c98a", text: "Heal 8. Gain 6 Block. Exhaust.", exhaust: true, rare: true },
+  focus:   { name: "Bellows Breath", cost: 1, type: "SKILL", art: "💨", bg: "#d9e2c9", text: "Draw 2 cards." },
+  riposte: { name: "Riposte", cost: 1, type: "ATTACK", art: "🤺", bg: "#e8c9a3", text: "Gain 5 Block. Deal 6 damage." },
+};
+const REWARD_POOL = ["heavy", "twin", "wall", "kindle", "siphon", "weaken", "expose", "surge", "whirl", "phoenix", "focus", "riposte"];
+
+const ENEMY_TYPES = {
+  imp:    { name: "Cinder Imp", art: "👺", hp: 26 },
+  hound:  { name: "Ash Hound", art: "🐺", hp: 34 },
+  scribe: { name: "Pale Scribe", art: "👻", hp: 30 },
+  golem:  { name: "Kiln Golem", art: "🗿", hp: 58 },
+  keeper: { name: "THE LEDGER-KEEPER", art: "👹", hp: 96 },
+};
+const MAP_DEF = [
+  { kind: "battle", label: "Ember Gate", ico: "⚔️" },
+  { kind: "battle", label: "Cinder Kennels", ico: "⚔️" },
+  { kind: "event",  label: "The Tolling Shrine", ico: "🕯️" },
+  { kind: "battle", label: "Scribes' Landing", ico: "⚔️" },
+  { kind: "rest",   label: "Warm Hearth", ico: "🏕️" },
+  { kind: "elite",  label: "Kiln Golem", ico: "💀" },
+  { kind: "shop",   label: "Smuggler's Stall", ico: "🪙" },
+  { kind: "boss",   label: "The Ledger-Keeper", ico: "👑" },
+];
+
+let G = null;
+function newRun() {
+  rnd = mulberry32(seed);
+  G = {
+    hp: 68, maxHp: 68, gold: 55, floor: -1, turn: 0,
+    deck: shuffle(["strike", "strike", "strike", "strike", "guard", "guard", "guard", "guard", "twin", "kindle"]),
+    hand: [], discard: [], exhaustPile: [], drawPile: [],
+    energy: 3, block: 0, enemies: [], target: 0,
+    phase: "title", log: [], strength: 0,
+  };
+  say("Eight rooms. One ledger with your name in it. Climb, and burn the page.");
+  render();
+}
+function say(t) { G.log.unshift(t); G.log = G.log.slice(0, 3); }
+
+function enterRoom(i) {
+  G.floor = i;
+  const node = MAP_DEF[i];
+  if (node.kind === "battle" || node.kind === "elite" || node.kind === "boss") startBattle(node.kind);
+  else if (node.kind === "rest") showRest();
+  else if (node.kind === "shop") showShop();
+  else if (node.kind === "event") showEvent();
+  render();
+}
+function startBattle(kind) {
+  G.phase = "battle"; G.turn = 0; G.block = 0; G.strength = 0;
+  G.drawPile = shuffle([...G.deck]); G.hand = []; G.discard = []; G.exhaustPile = [];
+  const mk = (type, bonus) => {
+    const base = ENEMY_TYPES[type];
+    return { type, name: base.name, art: base.art, hp: base.hp + (bonus || 0), maxHp: base.hp + (bonus || 0),
+             block: 0, burn: 0, weak: 0, vuln: 0, strength: 0, intent: null };
+  };
+  if (kind === "boss") G.enemies = [mk("keeper"), mk("imp", 4)];
+  else if (kind === "elite") G.enemies = [mk("golem", 10)];
+  else if (G.floor === 0) G.enemies = [mk("imp"), mk("imp", 2)];
+  else if (G.floor === 1) G.enemies = [mk("hound"), mk("imp", 4)];
+  else G.enemies = [mk("scribe", 6), mk("hound", 4)];
+  G.target = 0;
+  say(kind === "boss" ? "The Ledger-Keeper looks up. “Your debt,” it says, “is due.”" :
+      kind === "elite" ? "The Kiln Golem unfolds from the wall, still glowing." :
+      "Room " + (G.floor + 1) + " — " + MAP_DEF[G.floor].label + ". The door seals behind you.");
+  startTurn();
+}
+function rollIntent(e) {
+  const r = rnd();
+  if (e.type === "keeper") {
+    if (r < 0.45) { const a = 13 + ri(5); return { kind: "attack", amount: a, label: "⚔️ Attack " + a }; }
+    if (r < 0.7) return { kind: "attack", amount: 8, hits: 2, label: "⚔️ Attack 8×2" };
+    if (r < 0.88) return { kind: "buff", amount: 3, label: "🔥 Gains 3 Strength" };
+    return { kind: "defend", amount: 14, label: "🛡️ Block 14" };
+  }
+  if (r < 0.58) { const a = 6 + ri(6) + G.floor; return { kind: "attack", amount: a, label: "⚔️ Attack " + a }; }
+  if (r < 0.78) { const a = 5 + ri(5); return { kind: "defend", amount: a, label: "🛡️ Block " + a }; }
+  return { kind: "buff", amount: 2, label: "🔥 Gains 2 Strength" };
+}
+function drawCards(n) {
+  for (let i = 0; i < n; i++) {
+    if (!G.drawPile.length) {
+      if (!G.discard.length) return;
+      G.drawPile = shuffle(G.discard); G.discard = [];
+      say("You reshuffle the discard pile into your deck.");
+    }
+    if (G.hand.length < 8) G.hand.push(G.drawPile.pop());
+  }
+}
+function startTurn() {
+  G.turn++; G.energy = 3; G.block = 0;
+  for (const e of G.enemies) if (e.hp > 0) { e.block = 0; e.intent = rollIntent(e); }
+  drawCards(5);
+}
+function damageEnemy(e, amount) {
+  let dmg = amount + G.strength;
+  if (e.vuln > 0) dmg = Math.floor(dmg * 1.5);
+  const blocked = Math.min(e.block, dmg);
+  e.block -= blocked; dmg -= blocked;
+  e.hp = Math.max(0, e.hp - dmg);
+  return dmg;
+}
+function aliveEnemies() { return G.enemies.filter((e) => e.hp > 0); }
+function currentTarget() {
+  if (G.enemies[G.target] && G.enemies[G.target].hp > 0) return G.enemies[G.target];
+  const a = aliveEnemies(); return a[0] || null;
+}
+
+function playCard(idx) {
+  if (G.phase !== "battle") return;
+  const id = G.hand[idx]; if (!id) return;
+  const c = CARDS[id];
+  if (c.cost > G.energy) { say("Not enough energy for " + c.name + "."); render(); return; }
+  G.energy -= c.cost;
+  G.hand.splice(idx, 1);
+  const t = currentTarget();
+  const hit = (e, amt) => { const d = damageEnemy(e, amt); say(c.name + " hits " + e.name + " for " + d + "."); };
+  switch (id) {
+    case "strike": if (t) hit(t, 7); break;
+    case "heavy": if (t) hit(t, 15); break;
+    case "twin": if (t) { hit(t, 4); if (t.hp > 0) hit(t, 4); } break;
+    case "guard": G.block += 8; say("Ashen Guard — +8 Block."); break;
+    case "wall": G.block += 15; say("Ledger Wall — +15 Block."); break;
+    case "kindle": if (t) { t.burn += 3; say("Kindle — " + t.name + " burns (3)."); } break;
+    case "siphon": if (t) { hit(t, 6); G.hp = Math.min(G.maxHp, G.hp + 3); say("Cinder Siphon heals you 3."); } break;
+    case "weaken": if (t) { t.weak += 2; say("Smoke Veil — " + t.name + " is Weak."); } drawCards(1); break;
+    case "expose": if (t) { t.vuln += 2; say("Open Ledger — " + t.name + " is Vulnerable."); } break;
+    case "surge": G.energy += 1; say("Stair Surge — +1 Energy."); break;
+    case "whirl": for (const e of aliveEnemies()) hit(e, 8); break;
+    case "phoenix": G.hp = Math.min(G.maxHp, G.hp + 8); G.block += 6; say("Phoenix Clause — heal 8, +6 Block."); break;
+    case "focus": drawCards(2); say("Bellows Breath — draw 2."); break;
+    case "riposte": G.block += 5; if (t) hit(t, 6); break;
+  }
+  if (c.exhaust) G.exhaustPile.push(id); else G.discard.push(id);
+  beep(420 + ri(220), 0.09, "triangle", 0.04);
+  checkBattleEnd();
+  render();
+}
+function endTurn() {
+  if (G.phase !== "battle") return;
+  G.discard.push(...G.hand); G.hand = [];
+  for (const e of G.enemies) {
+    if (e.hp <= 0) continue;
+    if (e.burn > 0) { e.hp = Math.max(0, e.hp - e.burn); say(e.name + " burns for " + e.burn + "."); e.burn = Math.max(0, e.burn - 1); }
+    if (e.hp <= 0) continue;
+    const it = e.intent;
+    if (it.kind === "attack") {
+      const hits = it.hits || 1;
+      for (let h = 0; h < hits; h++) {
+        let dmg = it.amount + e.strength;
+        if (e.weak > 0) dmg = Math.floor(dmg * 0.75);
+        const blocked = Math.min(G.block, dmg);
+        G.block -= blocked; dmg -= blocked;
+        G.hp = Math.max(0, G.hp - dmg);
+        say(e.name + " attacks for " + dmg + (blocked ? " (" + blocked + " blocked)" : "") + ".");
+      }
+    } else if (it.kind === "defend") { e.block += it.amount; say(e.name + " gains " + it.amount + " Block."); }
+    else if (it.kind === "buff") { e.strength += it.amount; say(e.name + " stokes itself: +" + it.amount + " Strength."); }
+    if (e.weak > 0) e.weak--;
+    if (e.vuln > 0) e.vuln--;
+  }
+  beep(160, 0.16, "sawtooth", 0.045);
+  if (G.hp <= 0) { G.phase = "dead"; render(); return; }
+  if (checkBattleEnd()) { render(); return; }
+  startTurn();
+  render();
+}
+function checkBattleEnd() {
+  if (G.phase !== "battle" || aliveEnemies().length) return false;
+  const node = MAP_DEF[G.floor];
+  const goldGain = node.kind === "boss" ? 120 : node.kind === "elite" ? 65 : 24 + ri(14);
+  G.gold += goldGain;
+  if (node.kind === "boss") { G.phase = "won"; say("The ledger burns. Your name goes up in sparks — free."); render(); return true; }
+  say("Room cleared. +" + goldGain + " gold. Choose a card for your deck.");
+  showReward();
+  return true;
+}
+
+// ---- overlays: title / reward / rest / shop / event / end ----
+const overlayEl = document.getElementById("overlay");
+function showOverlay(html) { overlayEl.innerHTML = html; overlayEl.classList.remove("hidden"); }
+function hideOverlay() { overlayEl.classList.add("hidden"); overlayEl.innerHTML = ""; }
+function cardHtml(id, idx, clickable) {
+  const c = CARDS[id];
+  const unplayable = G.phase === "battle" && c.cost > G.energy;
+  return `<div class="card ${c.rare ? "rare" : ""} ${unplayable ? "unplayable" : ""}"
+    ${clickable ? `onclick="playCard(${idx})"` : ""}>
+    <div class="cost">${c.cost}</div>
+    <div class="cname">${c.name}</div><div class="ctype">${c.type}</div>
+    <div class="cart" style="background:${c.bg}">${c.art}</div>
+    <div class="ctext">${c.text}</div>
+    ${idx !== null && idx !== undefined ? `<div class="keyHint">press ${idx + 1}</div>` : ""}
+  </div>`;
+}
+function showTitle() {
+  G.phase = "title";
+  showOverlay(`<div class="panel"><h2>EMBERDECK</h2>
+    <p>The Ledger-Keeper holds every debt ever owed on the Ashen Stair — including yours.
+    Climb <b>eight rooms</b>: battles with telegraphed intents, a shrine, a hearth, a smuggler,
+    a kiln golem, and the Keeper itself. Build your deck as you go. Die, and the ledger keeps you.</p>
+    <p>🃏 Draw 5 · ⚡ 3 energy a turn · 🛡️ Block resets each turn · 🔥 Burn ticks at end of turn</p>
+    <div class="choices"><button onclick="beginRun()">Begin the climb</button></div></div>`);
+}
+function beginRun() { hideOverlay(); enterRoom(0); }
+function showReward() {
+  G.phase = "reward";
+  const picks = shuffle([...REWARD_POOL]).slice(0, 3);
+  showOverlay(`<div class="panel"><h2>Room Cleared ✦</h2>
+    <p>Add one card to your deck (${G.deck.length} cards), or skip and take 15 gold.</p>
+    <div class="choices">${picks.map((id) =>
+      `<div onclick="takeReward('${id}')" style="cursor:pointer">${cardHtml(id, null, false)}</div>`).join("")}</div>
+    <div class="choices"><button onclick="skipReward()">Skip · +15 gold</button></div></div>`);
+  render();
+}
+function takeReward(id) { G.deck.push(id); say(CARDS[id].name + " added to your deck."); hideOverlay(); advance(); }
+function skipReward() { G.gold += 15; hideOverlay(); advance(); }
+function advance() { G.phase = "map"; say("The stair waits. Choose the next room on the map."); render(); }
+function showRest() {
+  G.phase = "rest";
+  showOverlay(`<div class="panel"><h2>🏕️ Warm Hearth</h2>
+    <p>A fire that asks no questions. Rest, or hone a card by the coals.</p>
+    <div class="choices">
+      <button onclick="doRest()">Rest · heal 24</button>
+      <button onclick="doHone()">Hone · +1 Strength in battles, heal 6</button>
+    </div></div>`);
+}
+function doRest() { G.hp = Math.min(G.maxHp, G.hp + 24); say("You rest. +24 HP."); hideOverlay(); advance(); }
+function doHone() { G.hp = Math.min(G.maxHp, G.hp + 6); G.deck.push("heavy"); say("You hone an Anvil Fall into your deck. +6 HP."); hideOverlay(); advance(); }
+function showShop() {
+  G.phase = "shop";
+  const stock = shuffle([...REWARD_POOL]).slice(0, 3);
+  G.shopStock = stock;
+  showOverlay(`<div class="panel"><h2>🪙 Smuggler's Stall</h2>
+    <p>“No names, no ledger.” You have <b>${G.gold} gold</b>. Cards cost 45, a tonic costs 30.</p>
+    <div class="choices">${stock.map((id) =>
+      `<div onclick="buyCard('${id}')" style="cursor:pointer">${cardHtml(id, null, false)}</div>`).join("")}</div>
+    <div class="choices">
+      <button onclick="buyTonic()">Tonic · heal 18 (30g)</button>
+      <button onclick="leaveShop()">Leave</button>
+    </div></div>`);
+  render();
+}
+function buyCard(id) {
+  if (G.gold < 45) { say("Not enough gold."); render(); return; }
+  G.gold -= 45; G.deck.push(id); say("Bought " + CARDS[id].name + "."); hideOverlay(); advance();
+}
+function buyTonic() {
+  if (G.gold < 30) { say("Not enough gold."); render(); return; }
+  G.gold -= 30; G.hp = Math.min(G.maxHp, G.hp + 18); say("The tonic burns pleasantly. +18 HP."); hideOverlay(); advance();
+}
+function leaveShop() { hideOverlay(); advance(); }
+function showEvent() {
+  G.phase = "event";
+  showOverlay(`<div class="panel"><h2>🕯️ The Tolling Shrine</h2>
+    <p>A bell with no rope. A bowl with no bottom. The shrine accepts payment in blood or in coin,
+    and always, always pays out in cards.</p>
+    <div class="choices">
+      <button onclick="doShrine('blood')">Offer blood · lose 8 HP, gain a rare card</button>
+      <button onclick="doShrine('coin')">Offer coin · pay 35 gold, heal 14</button>
+      <button onclick="doShrine('leave')">Walk away</button>
+    </div></div>`);
+}
+function doShrine(kind) {
+  if (kind === "blood") {
+    G.hp = Math.max(1, G.hp - 8);
+    const rare = ["surge", "whirl", "phoenix"][ri(3)];
+    G.deck.push(rare); say("The bell tolls once. " + CARDS[rare].name + " is yours.");
+  } else if (kind === "coin") {
+    if (G.gold < 35) { say("The bowl stays empty. Not enough gold."); render(); return; }
+    G.gold -= 35; G.hp = Math.min(G.maxHp, G.hp + 14); say("Warmth spreads from the bowl. +14 HP.");
+  } else say("Some bells are better unrung.");
+  hideOverlay(); advance();
+}
+
+// ---- rendering ----
+function render() {
+  const hud = document.getElementById("hud");
+  hud.innerHTML = `
+    <span class="hudItem">❤️ <b>${G.hp}/${G.maxHp}</b> <span id="hpBar"><span id="hpFill" style="display:block;width:${Math.max(0, G.hp / G.maxHp * 100)}%"></span></span></span>
+    <span class="hudItem">🪙 <b>${G.gold}</b> gold</span>
+    <span class="hudItem">🏯 Room <b>${Math.max(1, G.floor + 1)}/8</b></span>
+    <span class="hudItem">🃏 Deck <b>${G.deck.length}</b></span>
+    <span class="hudItem">🎴 Draw <b>${G.drawPile.length}</b> · Discard <b>${G.discard.length}</b> · Exhaust <b>${G.exhaustPile.length}</b></span>
+    <span class="hudItem">Turn <b>${Math.max(1, G.turn)}</b></span>`;
+  const en = document.getElementById("enemies");
+  en.innerHTML = G.enemies.map((e, i) => `
+    <div class="enemy ${e.hp <= 0 ? "dead" : ""} ${i === G.target && e.hp > 0 ? "targeted" : ""}" onclick="setTarget(${i})">
+      <div class="portrait">${e.art}</div>
+      <div class="name">${e.name}</div>
+      ${e.hp > 0 && e.intent ? `<span class="intent ${e.intent.kind}">${e.intent.label}</span>` : `<span class="intent defend">💀 slain</span>`}
+      <div class="ehp">❤️ ${e.hp}/${e.maxHp}${e.block ? " · 🛡️ " + e.block : ""}</div>
+      <div class="ehpBar"><div class="ehpFill" style="width:${Math.max(0, e.hp / e.maxHp * 100)}%"></div></div>
+      <div class="statusRow">${[e.burn ? "🔥 Burn " + e.burn : "", e.weak ? "🌫️ Weak " + e.weak : "",
+        e.vuln ? "📖 Vulnerable " + e.vuln : "", e.strength ? "💪 +" + e.strength + " Str" : ""].filter(Boolean).join(" · ")}</div>
+    </div>`).join("");
+  document.getElementById("heroInfo").innerHTML = `
+    <div><b>You</b> · 🛡️ Block <b>${G.block}</b>${G.strength ? " · 💪 +" + G.strength : ""}</div>
+    <div id="energy">${"⚡".repeat(Math.max(0, G.energy))}${"·".repeat(Math.max(0, 3 - G.energy))} <span style="font-size:16px;color:#f0e2cc">${G.energy} energy</span></div>`;
+  document.getElementById("log").innerHTML = G.log.map((l) => "› " + l).join("<br>");
+  document.getElementById("map").innerHTML = MAP_DEF.map((n, i) => {
+    const cls = i < G.floor ? "done" : i === G.floor ? "here" :
+      (G.phase === "map" && i === G.floor + 1 ? "next" : "");
+    const tag = i < G.floor ? "CLEARED" : i === G.floor ? "YOU ARE HERE" :
+      (G.phase === "map" && i === G.floor + 1 ? "CLICK TO ENTER" : n.kind.toUpperCase());
+    return `<div class="node ${cls}" ${cls === "next" ? `onclick="enterRoom(${i})"` : ""}>
+      <span class="ico">${n.ico}</span><span>${i + 1}. ${n.label}</span><span class="tag">${tag}</span></div>`;
+  }).join("");
+  document.getElementById("hand").innerHTML =
+    G.hand.map((id, i) => cardHtml(id, i, true)).join("") ||
+    `<div style="color:#a8895f;font-style:italic;padding-bottom:70px">${G.phase === "battle" ? "— empty hand —" : "— your hand appears in battle —"}</div>`;
+  document.getElementById("btnEnd").disabled = G.phase !== "battle";
+  if (G.phase === "won") showOverlay(`<div class="panel"><h2>✦ THE LEDGER BURNS ✦</h2>
+    <p>Eight rooms climbed, ${G.deck.length} cards deep, ${G.hp} HP to spare and ${G.gold} gold in your pocket.
+    The Ashen Stair exhales. Your name goes up in sparks — free.</p>
+    <div class="choices"><button onclick="restart()">Climb again</button></div></div>`);
+  if (G.phase === "dead") showOverlay(`<div class="panel"><h2>The ledger keeps you…</h2>
+    <p>You fell in room ${G.floor + 1} — ${MAP_DEF[G.floor].label}. Somewhere above, a pen scratches your name into a fresh page.</p>
+    <div class="choices"><button onclick="restart()">Try another climb</button></div></div>`);
+}
+function setTarget(i) { if (G.enemies[i] && G.enemies[i].hp > 0) { G.target = i; render(); } }
+function restart() { seed = (seed * 31 + 17) >>> 0; hideOverlay(); newRun(); showTitle(); render(); }
+
+// ---- sound ----
+let AC = null, muted = false;
+function beep(freq, dur, type, gain) {
+  if (muted) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), gn = AC.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    gn.gain.setValueAtTime(gain || 0.04, AC.currentTime);
+    gn.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + (dur || 0.1));
+    o.connect(gn).connect(AC.destination); o.start(); o.stop(AC.currentTime + (dur || 0.1));
+  } catch (e) { /* audio is optional */ }
+}
+document.getElementById("btnEnd").onclick = endTurn;
+document.getElementById("btnNew").onclick = restart;
+document.getElementById("btnSound").onclick = function () {
+  muted = !muted; this.textContent = "Sound: " + (muted ? "off" : "on");
+};
+addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+  if (k >= "1" && k <= "8") playCard(parseInt(k, 10) - 1);
+  if (k === "e" || k === "enter") { if (G.phase === "battle") endTurn(); else if (G.phase === "title") beginRun(); }
+});
+
+// ---- deterministic screenshot states (?shot=start|play|reward|end&seed=1) ----
+function setupShot() {
+  if (!SHOT) { showTitle(); render(); return; }
+  if (SHOT === "start") { G.floor = 0; showTitle(); render(); return; }
+  // a real mid-run battle on the Scribes' Landing
+  G.floor = 3; G.hp = 51; G.gold = 87;
+  G.deck = ["strike", "strike", "strike", "guard", "guard", "guard", "twin", "kindle", "heavy", "weaken", "riposte", "focus"];
+  startBattle("battle");
+  G.turn = 3; G.energy = 3; G.block = 8;
+  G.hand = ["heavy", "strike", "guard", "kindle", "twin"];
+  G.drawPile = ["strike", "guard", "focus", "riposte"];
+  G.discard = ["twin", "guard", "strike"];
+  G.enemies[0].hp = 19; G.enemies[0].burn = 2; G.enemies[0].vuln = 1;
+  G.enemies[0].intent = { kind: "attack", amount: 11, label: "⚔️ Attack 11" };
+  G.enemies[1].hp = 27; G.enemies[1].weak = 1; G.enemies[1].block = 6;
+  G.enemies[1].intent = { kind: "defend", amount: 7, label: "🛡️ Block 7" };
+  G.target = 0;
+  say("Turn 3 — the Pale Scribe is Vulnerable and burning. Finish it, or block the hound?");
+  say("Room 4 — Scribes' Landing. The door seals behind you.");
+  if (SHOT === "reward") { G.enemies.forEach((e) => e.hp = 0); showReward(); }
+  if (SHOT === "end") {
+    G.floor = 7; G.hp = 34; G.gold = 212; G.phase = "won";
+    G.enemies = [{ type: "keeper", name: "THE LEDGER-KEEPER", art: "👹", hp: 0, maxHp: 96, block: 0, burn: 0, weak: 0, vuln: 0, strength: 3, intent: null }];
+    G.hand = ["strike", "guard", "phoenix"];
+    say("The ledger burns. Your name goes up in sparks — free.");
+  }
+  render();
+}
+newRun();
+setupShot();
+</script>
+</body>
+</html>
