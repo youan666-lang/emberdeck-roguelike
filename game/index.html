@@ -536,8 +536,8 @@ function setupShot() {
   G.enemies[1].hp = 27; G.enemies[1].weak = 1; G.enemies[1].block = 6;
   G.enemies[1].intent = { kind: "defend", amount: 7, label: "🛡️ Block 7" };
   G.target = 0;
-  say("Turn 3 — the Pale Scribe is Vulnerable and burning. Finish it, or block the hound?");
-  say("Room 4 — Scribes' Landing. The door seals behind you.");
+  G.log = ["Turn 3 — the Pale Scribe is Vulnerable and burning. Finish it, or block the hound?",
+           "Room 4 — Scribes' Landing. The door seals behind you."];
   if (SHOT === "reward") { G.enemies.forEach((e) => e.hp = 0); showReward(); }
   if (SHOT === "end") {
     G.floor = 7; G.hp = 34; G.gold = 212; G.phase = "won";
